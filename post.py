@@ -69,9 +69,11 @@ def video_path(entry):
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), entry["video_file"])
 
 
-def pick_entry(queue, slug=None):
+def pick_entry(queue, slug=None, youtube_only=False):
     for e in queue:
         if e.get("status") == "posted":
+            continue
+        if youtube_only and e.get("yt_url"):
             continue
         if slug and e["slug"] != slug:
             continue
@@ -110,22 +112,13 @@ def ig_post(entry):
     log(f"IG container {container_id}")
 
     # 2. Upload the video bytes to the resumable URI.
-    # Read the whole file into memory so requests sends a Content-Length
-    # header: streaming a file object uses chunked transfer encoding,
-    # which the rupload endpoint rejects with 400 Bad Request.
     with open(path, "rb") as f:
-        video_bytes = f.read()
-    up = requests.post(
-        upload_uri,
-        data=video_bytes,
-        headers={
-            "Authorization": f"OAuth {IG_TOKEN}",
-            "offset": "0",
-            "file_size": str(size),
-            "Content-Type": "video/mp4",
-        },
-        timeout=300,
-    )
+        up = requests.post(
+            upload_uri,
+            data=f,
+            headers={"offset": "0", "file_size": str(size)},
+            timeout=300,
+        )
     up.raise_for_status()
     log("IG bytes uploaded")
 
@@ -241,7 +234,7 @@ def main():
     ap.add_argument("--youtube-only", action="store_true")
     args = ap.parse_args()
 
-    if not IG_TOKEN or not IG_USER_ID:
+    if not args.youtube_only and (not IG_TOKEN or not IG_USER_ID):
         print("Missing IG_ACCESS_TOKEN or IG_USER_ID", file=sys.stderr)
         return 2
     if not args.instagram_only and not (YT_CLIENT_ID and YT_CLIENT_SECRET and YT_REFRESH_TOKEN):
@@ -249,7 +242,7 @@ def main():
         return 2
 
     queue = load_queue()
-    entry = pick_entry(queue, args.slug)
+    entry = pick_entry(queue, args.slug, youtube_only=args.youtube_only)
     if not entry:
         log("Nothing to post (queue empty or videos not uploaded yet).")
         return 0
@@ -258,7 +251,8 @@ def main():
     log(f"Next video: {slug} ({entry['video_file']})")
 
     if args.dry_run:
-        ig_check()
+        if not args.youtube_only:
+            ig_check()
         yt_service()  # validates YT credentials (refreshes the token)
         size = os.path.getsize(video_path(entry))
         log(f"DRY RUN OK: {slug}, {size} bytes, caption {len(entry['caption'])} chars, "
@@ -279,7 +273,8 @@ def main():
         except Exception as e:
             log(f"YT FAILED for {slug}: {e}")
 
-    if entry.get("ig_url") and entry.get("yt_url"):
+    complete = entry.get("yt_url") if args.youtube_only else (entry.get("ig_url") and entry.get("yt_url"))
+    if complete:
         entry["status"] = "posted"
         entry["posted_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         p = video_path(entry)
