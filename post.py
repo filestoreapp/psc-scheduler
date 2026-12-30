@@ -43,11 +43,11 @@ import requests
 GRAPH = "https://graph.facebook.com/v22.0"
 QUEUE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "queue.json")
 
-IG_TOKEN = os.environ.get("IG_ACCESS_TOKEN", "")
-IG_USER_ID = os.environ.get("IG_USER_ID", "")
-YT_CLIENT_ID = os.environ.get("YOUTUBE_CLIENT_ID", "")
-YT_CLIENT_SECRET = os.environ.get("YOUTUBE_CLIENT_SECRET", "")
-YT_REFRESH_TOKEN = os.environ.get("YOUTUBE_REFRESH_TOKEN", "")
+IG_TOKEN = os.environ.get("IG_ACCESS_TOKEN", "").strip()
+IG_USER_ID = os.environ.get("IG_USER_ID", "").strip()
+YT_CLIENT_ID = os.environ.get("YOUTUBE_CLIENT_ID", "").strip()
+YT_CLIENT_SECRET = os.environ.get("YOUTUBE_CLIENT_SECRET", "").strip()
+YT_REFRESH_TOKEN = os.environ.get("YOUTUBE_REFRESH_TOKEN", "").strip()
 
 
 def log(msg):
@@ -177,6 +177,10 @@ def yt_service():
     from google.oauth2.credentials import Credentials
     from googleapiclient.discovery import build
 
+    log(
+        "YT creds lengths id=%d secret=%d token=%d"
+        % (len(YT_CLIENT_ID), len(YT_CLIENT_SECRET), len(YT_REFRESH_TOKEN))
+    )
     creds = Credentials(
         token=None,
         refresh_token=YT_REFRESH_TOKEN,
