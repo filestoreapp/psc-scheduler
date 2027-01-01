@@ -56,7 +56,7 @@ jobs:
           ARGS=""
           if [ -n "${{ inputs.slug }}" ]; then ARGS="$ARGS --slug ${{ inputs.slug }}"; fi
           if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
-          python post.py $ARGS
+          python post.py --youtube-only $ARGS
 
       - name: Commit queue update (posted entry + deleted mp4)
         run: |
